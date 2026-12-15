@@ -62,6 +62,11 @@ async def async_get_devices(config, hass):
             from .innobus import  InnobusZone as Zone
             devices = [Machine(machine)] + [Zone(z) for z in machine.zones]
 
+        elif system_class == 'easyzone':
+            from .easyzone import EasyZoneMachine as Machine
+            from .easyzone import EasyZoneZone as Zone
+            devices = [Machine(machine)] + [Zone(z) for z in machine.zones]
+
     _LOGGER.info("Airzone devices " + str(devices) + " " + str(len(devices)))
     return devices
 
