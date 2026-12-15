@@ -2,7 +2,7 @@ DOMAIN = "airzone"
 DEFAULT_DEVICE_ID = 1
 DEFAULT_DEVICE_CLASS = 'innobus'
 DEFAULT_SPEED_AS_PER = False
-SYSTEM_TYPES = ["innobus", "aidoo", "localapi"]
+SYSTEM_TYPES = ["innobus", "aidoo", "localapi", "easyzone"]
 from airzone.localapi import OperationMode
 from homeassistant.components.climate import (
     FAN_AUTO,
@@ -128,4 +128,34 @@ AIDO_MODE_TO_HVAC_MAP = {
     'HEATING': HVACMode.HEAT,
     'FAN': HVACMode.FAN_ONLY,
     'DRY': HVACMode.DRY
+}
+
+SYSTEM_TYPES = ["innobus", "aidoo", "localapi", "easyzone"]   # remplace la ligne existante
+
+EASYZONE_ZONE_SUPPORT_FLAGS = (
+    ClimateEntityFeature.TARGET_TEMPERATURE
+    | ClimateEntityFeature.FAN_MODE
+    | ClimateEntityFeature.TURN_ON
+    | ClimateEntityFeature.TURN_OFF
+)
+EASYZONE_MACHINE_SUPPORT_FLAGS = ClimateEntityFeature(0)
+EASYZONE_MACHINE_HVAC_MODES = [HVACMode.OFF, HVACMode.HEAT, HVACMode.COOL,
+                               HVACMode.FAN_ONLY, HVACMode.DRY]
+EASYZONE_DEFAULT_HEAT_MODE = 'HEATING_ALT'   # 258, valeur lue sur cette installation
+
+EASYZONE_MODE_TO_HVAC = {
+    'STOP': HVACMode.OFF,
+    'COOLING': HVACMode.COOL, 'FLOOR_COOLING': HVACMode.COOL, 'COOLING_AIR': HVACMode.COOL,
+    'FLOOR_HEATING': HVACMode.HEAT, 'AIR_HEATING': HVACMode.HEAT, 'HEATING': HVACMode.HEAT,
+    'EMERGENCY_HEATING': HVACMode.HEAT, 'HEATING_ALT': HVACMode.HEAT,
+    'FAN': HVACMode.FAN_ONLY, 'DRY': HVACMode.DRY,
+}
+EASYZONE_HVAC_TO_MODE = {
+    HVACMode.OFF: 'STOP', HVACMode.COOL: 'COOLING',
+    HVACMode.FAN_ONLY: 'FAN', HVACMode.DRY: 'DRY',
+}
+# mode lu dans les bits 8-11 du registre 0 de la zone
+EASYZONE_ZONE_MODE_TO_HVAC = {
+    'COOLING': HVACMode.COOL, 'FAN': HVACMode.FAN_ONLY,
+    'HEATING': HVACMode.HEAT, 'DRY': HVACMode.DRY,
 }
