@@ -1,13 +1,13 @@
 {
-  "codeowners": ["@gpulido"],
+  "domain": "airzone_fork",
+  "name": "Airzone-Eazyzone",
+  "codeowners": ["@qchatenet"],
   "config_flow": true,
-  "dependencies": [],
-  "documentation": "https://github.com/gpulido/homeassistant-airzone",
-  "domain": "airzone",
-  "name": "AirZone",
+  "documentation": "https://github.com/qchatenet/homeassistant-airzone",
+  "issue_tracker": "https://github.com/qchatenet/homeassistant-airzone/issues",
+  "iot_class": "local_polling",
   "requirements": [
-    "python-airzone==0.19.0"    
+    "python-airzone @ https://github.com/qchatenet/python-airzone/archive/5d8b480ee00fa144fc12d919cf0fc8a686b9586e.zip"
   ],
-  "version": "1.10.0",
-  "iot_class": "local_polling"
+  "version": "1.0.0"
 }
