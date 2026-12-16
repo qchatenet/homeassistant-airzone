@@ -1,0 +1,143 @@
+"""Tests for the EasyZone climate entities (real library, fake Modbus bus)."""
+from unittest.mock import patch
+
+from airzone.easyzone import EasyZoneMachine as Machine
+from homeassistant.components.climate import HVACAction, HVACMode
+from homeassistant.const import (
+    CONF_DEVICE_CLASS,
+    CONF_DEVICE_ID,
+    CONF_HOST,
+    CONF_PORT,
+    STATE_UNAVAILABLE,
+)
+from homeassistant.helpers import entity_registry as er
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.airzone_fork.const import CONF_USE_RTU_FRAMER, DOMAIN
+from custom_components.airzone_fork.easyzone import EasyZoneMachine, EasyZoneZone
+
+ZONES = (1, 3)
+
+
+class FakeGateway:
+    """Register map shaped like a real EasyZone installation."""
+
+    def __init__(self):
+        self.fail = False
+        self.registers = {0: 0x0102, 9: sum(1 << (z - 1) for z in ZONES)}
+        for zone in ZONES:
+            base = zone * 256
+            self.registers.update({
+                base: (1 << 2) | (5 << 8),   # on, heating
+                base + 1: 150, base + 2: 300, base + 3: 205,
+                base + 8: 193, base + 9: 1 << 7, base + 10: 199, base + 31: 45,
+                base + 14: int.from_bytes(b"Sa", "big"),
+                base + 15: int.from_bytes(b"lo", "big"),
+                base + 16: int.from_bytes(b"n\x00", "big"),
+            })
+
+    def read_input_registers(self, machineid, address, count):
+        if self.fail:
+            return None
+        return [self.registers.get(address + i, 0) for i in range(count)]
+
+    def write_single_register(self, machineid, address, value):
+        self.registers[address] = value
+
+    def __str__(self):
+        return "fake:502"
+
+
+@pytest.fixture
+def gateway():
+    return FakeGateway()
+
+
+@pytest.fixture
+def machine(gateway):
+    return Machine(gateway, 1)
+
+
+def test_zone_entity(machine, gateway):
+    zone = EasyZoneZone(machine.get_zone(1))
+    zone.update()
+    assert zone.name == "Airzone Salon"
+    assert zone.available
+    assert zone.hvac_mode == HVACMode.HEAT
+    assert zone.hvac_modes == [HVACMode.OFF, HVACMode.HEAT]
+    assert zone.hvac_action == HVACAction.HEATING
+    assert zone.current_temperature == 19.3
+    assert zone.target_temperature == 20.5
+    assert zone.current_humidity == 45
+    assert zone.min_temp == 15.0 and zone.max_temp == 30.0
+
+    zone.set_temperature(temperature=21.5)
+    assert gateway.registers[256 + 3] == 215
+    zone.set_hvac_mode(HVACMode.OFF)
+    assert zone.hvac_mode == HVACMode.OFF
+    assert gateway.registers[256] & 0x4 == 0
+    zone.set_fan_mode("high")
+    assert (gateway.registers[256] >> 4) & 0x3 == 3
+
+
+def test_zone_unavailable_then_back(machine, gateway):
+    zone = EasyZoneZone(machine.get_zone(3))
+    gateway.fail = True
+    zone.update()
+    assert not zone.available
+    gateway.fail = False
+    zone.update()
+    assert zone.available
+
+
+def test_machine_entity(machine, gateway):
+    entity = EasyZoneMachine(machine)
+    entity.update()
+    assert entity.hvac_mode == HVACMode.HEAT
+    entity.set_hvac_mode(HVACMode.COOL)
+    assert gateway.registers[0] == 0x0001
+    entity.set_hvac_mode(HVACMode.HEAT)          # back to the default variant
+    assert gateway.registers[0] == 0x0102
+    entity.set_hvac_mode(HVACMode.OFF)
+    assert entity.hvac_mode == HVACMode.OFF
+    gateway.fail = True
+    entity.update()
+    assert not entity.available
+
+
+async def test_setup_entry(hass, gateway):
+    """Load the integration from a config entry, as the UI would."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_HOST: "192.168.1.50",
+            CONF_PORT: 502,
+            CONF_DEVICE_ID: 1,
+            CONF_DEVICE_CLASS: "easyzone",
+            CONF_USE_RTU_FRAMER: False,
+        },
+    )
+    entry.add_to_hass(hass)
+    with patch(
+        "custom_components.airzone_fork.climate.airzone_factory",
+        return_value=Machine(gateway, 1),
+    ) as factory:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    factory.assert_called_once_with(
+        "192.168.1.50", 502, 1, "easyzone", use_rtu_framer=False)
+
+    entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    assert len(entities) == 1 + len(ZONES)
+    state = hass.states.get("climate.airzone_salon")
+    assert state is not None and state.state == HVACMode.HEAT
+    assert state.attributes["current_temperature"] == 19.3
+    assert state.state != STATE_UNAVAILABLE
+
+    await hass.services.async_call(
+        "climate", "set_temperature",
+        {"entity_id": "climate.airzone_salon", "temperature": 22},
+        blocking=True)
+    assert gateway.registers[256 + 3] == 220
+    assert hass.states.get("climate.airzone_salon").attributes["temperature"] == 22

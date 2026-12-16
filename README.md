@@ -2,12 +2,14 @@
 Home Assistant Custom component to manage Airzone installations.
 It relays on the [python-airzone](https://pypi.org/project/python-airzone/) library to connect to a Innobus / Airzone / LocalAPI installation.
 
-Currently it supports Innobus, Aidoo and LocalAPI installations.
+Currently it supports Innobus, Aidoo, EasyZone and LocalAPI installations.
+
+The integration domain is `airzone_fork`, so it can live next to the official Home Assistant Airzone integration.
 
 
 ## Installation and Configuration
 
-In order to use it, the airzone folder should be placed under the config/custom_components of the HA installation.
+In order to use it, the `airzone_fork` folder should be placed under the config/custom_components of the HA installation.
 
 Also, the component comply with [HACS](https://github.com/hacs/integration), although it is not published on it, it can be installed as a [custom repository](https://hacs.xyz/docs/faq/custom_repositories)
 
@@ -29,11 +31,12 @@ To use it in HA add it to the configuration.yml:
 
 ```
 climate:
-  - platform: airzone
+  - platform: airzone_fork
     host: ip_of_airzone_gateway / localapi address
     port: 5020 # the aizone port for modbus or localapi
     device_id: 1 # the Innobus machine address id / Aidoo slave id / LocalAPI system id
-    device_class: 'innobus' # 'aidoo' for the aidoo integration / 'localapi' for localapi 
+    device_class: 'innobus' # 'aidoo' / 'localapi' / 'easyzone'
+    use_rtu_framer: false   # true for a transparent serial gateway (Modbus systems only)
 ```
 
 ## Innobus / LocalAPI
@@ -56,5 +59,36 @@ Ideally each zone would include the machine control (that is global to all zones
 
 There is one exception: on such **localapi** installations where each machine only controls one Zone, this components merge the functionality of the machine and the zone in one device, in such case it behaves pretty similar to an Aidoo system.
 
+## EasyZone
 
+EasyZone is read over Modbus (function 4) and written with function 6, through an
+RS485 to TCP gateway such as an Elfin EW11 / EW41.
+
+### Gateway
+
+Configure the gateway serial port with the parameters given in the Airzone Modbus
+documentation, then pick one of the two modes:
+
+| Elfin protocol setting | Port | `use_rtu_framer` |
+|---|---|---|
+| Modbus (Modbus TCP to RTU conversion) | the gateway's TCP port (often 502) | off |
+| None / transparent | the gateway's TCP port | on |
+
+Check the link with the command line tool of python-airzone before adding the
+integration; it prints every system and zone register:
+
+```
+airzone_cli.py 192.168.1.50 502 --system easyzone --state dump
+```
+
+### Entities
+
+* One climate entity for the control unit: system mode (off, heat, cool, fan, dry).
+  The heat/cool mode is system wide.
+* One climate entity per zone found in system register 9: on/off, set point
+  (0.5 step, limits from the zone registers), fan speed, temperature, humidity,
+  and the demand state as the current action.
+
+Entities become unavailable when the gateway stops answering and come back on
+their own.
 

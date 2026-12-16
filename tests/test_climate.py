@@ -2,13 +2,13 @@
 from unittest.mock import MagicMock
 
 from airzone.aido import OperationMode, Speed
-from homeassistant.components.climate.const import FAN_AUTO, HVAC_MODE_COOL
+from homeassistant.components.climate.const import FAN_AUTO, HVACMode
 from pytest_homeassistant_custom_component.common import (  # noqa: E811,F401
     MockConfigEntry,
     patch,
 )
 
-from custom_components.airzone.aidoo import Aidoo
+from custom_components.airzone_fork.aidoo import Aidoo
 
 
 async def test_aido_async_update_success(hass):
@@ -28,7 +28,7 @@ async def test_aido_async_update_success(hass):
     expected = {"current_temperature": 24, "temperature": 22, "fan_mode": "2"}
 
     assert expected == aido.state_attributes
-    assert aido.hvac_mode == HVAC_MODE_COOL
+    assert aido.hvac_mode == HVACMode.COOL
     assert aido.available is True
 
 
