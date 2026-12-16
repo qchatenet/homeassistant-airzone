@@ -2,7 +2,11 @@
 from unittest.mock import patch
 
 from airzone.easyzone import EasyZoneMachine as Machine
-from homeassistant.components.climate import HVACAction, HVACMode
+from homeassistant.components.climate import (
+    ClimateEntityFeature,
+    HVACAction,
+    HVACMode,
+)
 from homeassistant.const import (
     CONF_DEVICE_CLASS,
     CONF_DEVICE_ID,
@@ -77,8 +81,7 @@ def test_zone_entity(machine, gateway):
     zone.set_hvac_mode(HVACMode.OFF)
     assert zone.hvac_mode == HVACMode.OFF
     assert gateway.registers[256] & 0x4 == 0
-    zone.set_fan_mode("high")
-    assert (gateway.registers[256] >> 4) & 0x3 == 3
+    assert not zone.supported_features & ClimateEntityFeature.FAN_MODE
 
 
 def test_zone_unavailable_then_back(machine, gateway):
@@ -98,6 +101,14 @@ def test_machine_entity(machine, gateway):
     entity.set_hvac_mode(HVACMode.COOL)
     assert gateway.registers[0] == 0x0001
     entity.set_hvac_mode(HVACMode.HEAT)          # back to the default variant
+    assert gateway.registers[0] == 0x0102
+    assert entity.supported_features & ClimateEntityFeature.FAN_MODE
+    assert entity.fan_mode == "auto"
+    entity.set_fan_mode("medium")
+    assert gateway.registers[0] == 0x0102 | (2 << 9)
+    assert entity.fan_mode == "medium"
+    assert entity.hvac_mode == HVACMode.HEAT     # mode bits untouched
+    entity.set_fan_mode("auto")
     assert gateway.registers[0] == 0x0102
     entity.set_hvac_mode(HVACMode.OFF)
     assert entity.hvac_mode == HVACMode.OFF
@@ -147,3 +158,12 @@ def test_zone_device_has_no_via_device(machine):
     """Recent Home Assistant versions reject a via_device that does not exist."""
     for zone in machine.zones:
         assert "via_device" not in EasyZoneZone(zone).device_info
+
+
+def test_machine_fan_with_older_library(machine, gateway, monkeypatch):
+    """The write also works with a python-airzone without set_fan_speed."""
+    monkeypatch.delattr(Machine, "set_fan_speed")
+    entity = EasyZoneMachine(machine)
+    entity.set_fan_mode("high")
+    assert gateway.registers[0] == 0x0102 | (3 << 9)
+    assert entity.fan_mode == "high"

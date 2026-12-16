@@ -133,13 +133,13 @@ AIDO_MODE_TO_HVAC_MAP = {
 }
 
 
+# The fan speed is system wide: it is set on the machine, not on the zones.
 EASYZONE_ZONE_SUPPORT_FLAGS = (
     ClimateEntityFeature.TARGET_TEMPERATURE
-    | ClimateEntityFeature.FAN_MODE
     | ClimateEntityFeature.TURN_ON
     | ClimateEntityFeature.TURN_OFF
 )
-EASYZONE_MACHINE_SUPPORT_FLAGS = ClimateEntityFeature(0)
+EASYZONE_MACHINE_SUPPORT_FLAGS = ClimateEntityFeature.FAN_MODE
 EASYZONE_MACHINE_HVAC_MODES = [HVACMode.OFF, HVACMode.HEAT, HVACMode.COOL,
                                HVACMode.FAN_ONLY, HVACMode.DRY]
 EASYZONE_DEFAULT_HEAT_MODE = 'HEATING_ALT'   # 258, valeur lue sur cette installation

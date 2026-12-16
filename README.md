@@ -83,10 +83,10 @@ airzone_cli.py 192.168.1.50 502 --system easyzone --state dump
 
 ### Entities
 
-* One climate entity for the control unit: system mode (off, heat, cool, fan, dry).
-  The heat/cool mode is system wide.
+* One climate entity for the control unit: system mode (off, heat, cool, fan, dry)
+  and fan speed (auto, low, medium, high). Both are system wide.
 * One climate entity per zone found in system register 9: on/off, set point
-  (0.5 step, limits from the zone registers), fan speed, temperature, humidity,
+  (0.5 step, limits from the zone registers), temperature, humidity,
   and the demand state as the current action.
 
 Entities become unavailable when the gateway stops answering and come back on

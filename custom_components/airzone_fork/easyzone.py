@@ -1,7 +1,7 @@
 """Home Assistant climate entities for Airzone EasyZone (Modbus)."""
 import logging
 
-from airzone.easyzone import HEAT_MODES
+from airzone.easyzone import HEAT_MODES, FanSpeed
 from homeassistant.components.climate import (
     ClimateEntity,
     HVACAction,
@@ -171,18 +171,6 @@ class EasyZoneZone(ClimateEntity):
             return
         self._airzone_zone.set_signal_temperature_value(float(temperature))
 
-    # -- fan
-    @property
-    def fan_mode(self):
-        return ZONE_FAN_MODES_R[self._airzone_zone.fan_speed.name]
-
-    @property
-    def fan_modes(self):
-        return list(ZONE_FAN_MODES.keys())
-
-    def set_fan_mode(self, fan_mode: str) -> None:
-        self._airzone_zone.set_speed_selection(ZONE_FAN_MODES[fan_mode])
-
     # -- refresh
     def update(self):
         zone = self._airzone_zone
@@ -249,6 +237,26 @@ class EasyZoneMachine(ClimateEntity):
         if name:
             machine.operation_mode = name
 
+    # -- fan (system wide)
+    @property
+    def fan_mode(self):
+        return ZONE_FAN_MODES_R[self._airzone_machine.fan_speed.name]
+
+    @property
+    def fan_modes(self):
+        return list(ZONE_FAN_MODES.keys())
+
+    def set_fan_mode(self, fan_mode: str) -> None:
+        machine = self._airzone_machine
+        speed = FanSpeed[ZONE_FAN_MODES[fan_mode]]
+        if hasattr(machine, "set_fan_speed"):
+            machine.set_fan_speed(speed)
+        else:
+            # python-airzone installed before set_fan_speed existed (Home
+            # Assistant does not reinstall a URL requirement): same write.
+            machine.update_register_bits(0, 9, 10, int(speed))
+            machine.update()
+
     @property
     def extra_state_attributes(self):
         machine = self._airzone_machine
@@ -256,7 +264,6 @@ class EasyZoneMachine(ClimateEntity):
         return {
             'operation_mode': machine.operation_mode.name,
             'raw_register_0': hex(state[0]),
-            'fan_speed': machine.fan_speed.name,
             'clock': machine.clock if machine.machine_state else None,
         }
 

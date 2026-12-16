@@ -9,7 +9,7 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/qchatenet/homeassistant-airzone/issues",
   "requirements": [
-    "python-airzone @ https://github.com/qchatenet/python-airzone/archive/c3ab79dbe38c8df1bace1f2322f68b8a35057f72.zip"
+    "python-airzone @ https://github.com/qchatenet/python-airzone/archive/b403c54e58b0f04bbfd0bebece748b7b6d51d695.zip"
   ],
-  "version": "1.1.1"
+  "version": "1.2.0"
 }
