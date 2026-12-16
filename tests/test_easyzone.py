@@ -167,3 +167,36 @@ def test_machine_fan_with_older_library(machine, gateway, monkeypatch):
     entity.set_fan_mode("high")
     assert gateway.registers[0] == 0x0102 | (3 << 9)
     assert entity.fan_mode == "high"
+
+
+DEPRECATED = ("temperature_unit", "current_temperature", "target_temperature")
+
+
+def test_temperatures_on_this_home_assistant(machine):
+    zone = EasyZoneZone(machine.get_zone(1))
+    zone.update()
+    assert zone.temperature_unit == "°C"
+    assert zone.current_temperature == zone.native_current_temperature == 19.3
+    assert zone.target_temperature == zone.native_target_temperature == 20.5
+
+
+def test_no_deprecated_override_with_native_temperatures(monkeypatch):
+    """With a Home Assistant that has native_*, only native_* is overridden."""
+    import importlib
+
+    from homeassistant.components.climate import ClimateEntity
+
+    import custom_components.airzone_fork.easyzone as module
+
+    monkeypatch.setattr(
+        ClimateEntity, "native_temperature_unit", property(lambda s: None),
+        raising=False)
+    try:
+        reloaded = importlib.reload(module)
+        assert reloaded.NATIVE_TEMPERATURES
+        for cls in (reloaded.EasyZoneZone, reloaded.EasyZoneMachine):
+            for klass in cls.__mro__[:cls.__mro__.index(ClimateEntity)]:
+                assert not set(DEPRECATED) & set(vars(klass)), klass
+    finally:
+        monkeypatch.undo()
+        importlib.reload(module)
