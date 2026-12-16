@@ -62,13 +62,15 @@ class EasyZoneZone(ClimateEntity):
         self._state_attrs = {}
         self._attr_min_temp = airzone_zone.min_temp
         self._attr_max_temp = airzone_zone.max_temp
-        machine = airzone_zone._machine
+        # One device per zone so each can be put in its own area. No
+        # via_device: entities are added concurrently, the control unit
+        # device may not exist yet, and recent Home Assistant versions
+        # reject a via_device that does not exist.
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, airzone_zone.unique_id)},
             manufacturer="Airzone",
             model="EasyZone zone",
             name=self._name,
-            via_device=(DOMAIN, machine.unique_id),
         )
         _LOGGER.info("Airzone EasyZone configure zone %s", self._name)
 

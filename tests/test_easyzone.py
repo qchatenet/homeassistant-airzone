@@ -141,3 +141,9 @@ async def test_setup_entry(hass, gateway):
         blocking=True)
     assert gateway.registers[256 + 3] == 220
     assert hass.states.get("climate.airzone_salon").attributes["temperature"] == 22
+
+
+def test_zone_device_has_no_via_device(machine):
+    """Recent Home Assistant versions reject a via_device that does not exist."""
+    for zone in machine.zones:
+        assert "via_device" not in EasyZoneZone(zone).device_info

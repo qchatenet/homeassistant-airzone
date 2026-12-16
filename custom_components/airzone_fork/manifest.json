@@ -11,5 +11,5 @@
   "requirements": [
     "python-airzone @ https://github.com/qchatenet/python-airzone/archive/c3ab79dbe38c8df1bace1f2322f68b8a35057f72.zip"
   ],
-  "version": "1.1.0"
+  "version": "1.1.1"
 }
