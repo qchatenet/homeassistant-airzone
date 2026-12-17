@@ -4,6 +4,7 @@ from typing import List, Optional
 from homeassistant.components.climate import FAN_AUTO, ClimateEntity, HVACMode
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 
+from .compat import TemperatureCompat
 from .const import (
     AIDO_HVAC_MODE_MAP,
     AIDO_HVAC_MODES,
@@ -13,7 +14,7 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-class Aidoo(ClimateEntity):
+class Aidoo(TemperatureCompat, ClimateEntity):
     """Representation of a Aidoo Machine."""
 
     def __init__(self, airzone_aidoo):
@@ -40,7 +41,7 @@ class Aidoo(ClimateEntity):
 
 
     @property
-    def temperature_unit(self):
+    def native_temperature_unit(self):
         """Return the unit of measurement that is used."""
         return UnitOfTemperature.CELSIUS 
 
@@ -80,12 +81,12 @@ class Aidoo(ClimateEntity):
         self._airzone_aidoo.set_operation_mode(AIDO_HVAC_MODE_MAP[hvac_mode])       
     
     @property
-    def current_temperature(self):
+    def native_current_temperature(self):
         """Return the current temperature."""
         return self._airzone_aidoo.get_local_temperature()
 
     @property
-    def target_temperature(self):
+    def native_target_temperature(self):
         return self._airzone_aidoo.get_signal_temperature_value()
 
     def set_temperature(self, **kwargs):

@@ -10,6 +10,8 @@ from homeassistant.components.climate import (
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 from homeassistant.helpers.device_registry import DeviceInfo
 
+from .compat import TemperatureCompat
+
 from .const import (
     EASYZONE_DEFAULT_HEAT_MODE,
     EASYZONE_HVAC_TO_MODE,
@@ -49,30 +51,7 @@ def _refresh(entity, refresh) -> None:
     entity._attr_available = True
 
 
-# Recent Home Assistant versions read native_* temperatures and flag the
-# entities that still override the old properties. Older versions only know
-# the old names: provide them as aliases there and nowhere else.
-NATIVE_TEMPERATURES = hasattr(ClimateEntity, "native_temperature_unit")
-
-
-class _TemperatureCompat:
-    """Old temperature properties, only on Home Assistant without native_*."""
-
-    if not NATIVE_TEMPERATURES:
-        @property
-        def temperature_unit(self):
-            return self.native_temperature_unit
-
-        @property
-        def current_temperature(self):
-            return self.native_current_temperature
-
-        @property
-        def target_temperature(self):
-            return self.native_target_temperature
-
-
-class EasyZoneZone(_TemperatureCompat, ClimateEntity):
+class EasyZoneZone(TemperatureCompat, ClimateEntity):
     """Representation of an EasyZone zone."""
 
     _attr_target_temperature_step = 0.5
@@ -215,7 +194,7 @@ class EasyZoneZone(_TemperatureCompat, ClimateEntity):
         _LOGGER.debug(str(zone))
 
 
-class EasyZoneMachine(_TemperatureCompat, ClimateEntity):
+class EasyZoneMachine(TemperatureCompat, ClimateEntity):
     """Representation of the EasyZone control unit (system mode)."""
 
     def __init__(self, airzone_machine):

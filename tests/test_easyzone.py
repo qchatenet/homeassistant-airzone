@@ -112,6 +112,8 @@ def test_machine_entity(machine, gateway):
     assert gateway.registers[0] == 0x0102
     entity.set_hvac_mode(HVACMode.OFF)
     assert entity.hvac_mode == HVACMode.OFF
+    assert entity.current_temperature is None
+    assert entity.target_temperature is None
     gateway.fail = True
     entity.update()
     assert not entity.available
@@ -141,6 +143,9 @@ async def test_setup_entry(hass, gateway):
 
     entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
     assert len(entities) == 1 + len(ZONES)
+    for entity in entities:
+        assert hass.states.get(entity.entity_id) is not None, entity.entity_id
+    assert hass.states.get("climate.airzone_machine_1").state == HVACMode.HEAT
     state = hass.states.get("climate.airzone_salon")
     assert state is not None and state.state == HVACMode.HEAT
     assert state.attributes["current_temperature"] == 19.3
@@ -180,23 +185,45 @@ def test_temperatures_on_this_home_assistant(machine):
     assert zone.target_temperature == zone.native_target_temperature == 20.5
 
 
-def test_no_deprecated_override_with_native_temperatures(monkeypatch):
-    """With a Home Assistant that has native_*, only native_* is overridden."""
+PLATFORMS = {
+    "easyzone": ("EasyZoneZone", "EasyZoneMachine"),
+    "innobus": ("InnobusZone", "InnobusMachine"),
+    "aidoo": ("Aidoo",),
+    "localapi": ("LocalAPIZone", "LocalAPIMachine", "LocalAPIOneZone"),
+}
+
+
+@pytest.mark.parametrize("native", [False, True])
+def test_temperature_properties_by_version(monkeypatch, native):
+    """Every climate class implements native_*; the old names are only
+    overridden on a Home Assistant that lacks native_*."""
     import importlib
 
     from homeassistant.components.climate import ClimateEntity
 
-    import custom_components.airzone_fork.easyzone as module
+    import custom_components.airzone_fork.compat as compat
 
-    monkeypatch.setattr(
-        ClimateEntity, "native_temperature_unit", property(lambda s: None),
-        raising=False)
+    modules = [importlib.import_module(f"custom_components.airzone_fork.{name}")
+               for name in PLATFORMS]
+    if native:
+        monkeypatch.setattr(
+            ClimateEntity, "native_temperature_unit",
+            property(lambda s: None), raising=False)
     try:
-        reloaded = importlib.reload(module)
-        assert reloaded.NATIVE_TEMPERATURES
-        for cls in (reloaded.EasyZoneZone, reloaded.EasyZoneMachine):
-            for klass in cls.__mro__[:cls.__mro__.index(ClimateEntity)]:
-                assert not set(DEPRECATED) & set(vars(klass)), klass
+        importlib.reload(compat)
+        assert compat.NATIVE_TEMPERATURES is native
+        for module in modules:
+            module = importlib.reload(module)
+            for class_name in PLATFORMS[module.__name__.rsplit(".", 1)[1]]:
+                cls = getattr(module, class_name)
+                own = cls.__mro__[:cls.__mro__.index(ClimateEntity)]
+                defined = set().union(*(vars(klass) for klass in own))
+                assert "native_temperature_unit" in defined, class_name
+                overridden = set(DEPRECATED) & defined
+                assert overridden == (set() if native else set(DEPRECATED)), \
+                    class_name
     finally:
         monkeypatch.undo()
-        importlib.reload(module)
+        importlib.reload(compat)
+        for module in modules:
+            importlib.reload(module)
