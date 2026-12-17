@@ -2,7 +2,7 @@
     "config": {
         "error": {
             "connection": "Cannot connect with airzone machine"
-          },
+        },
         "step": {
             "user": {
                 "data": {
@@ -10,11 +10,15 @@
                     "port": "port",
                     "device_id": "Device Id",
                     "device_class": "Class",
-                    "speed_as_percentage": "The speed is a percentage (only for Aido)"                    
+                    "speed_as_percentage": "The speed is a percentage (only for Aidoo)",
+                    "use_rtu_framer": "RTU framing over TCP (transparent serial gateway, Modbus only)"
                 },
                 "description": "Enter your Airzone config.",
                 "title": "Configuration"
             }
+        },
+        "abort": {
+            "already_configured": "This Airzone system is already configured"
         }
     }
 }

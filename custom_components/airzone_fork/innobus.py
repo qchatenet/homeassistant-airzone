@@ -11,6 +11,7 @@ from homeassistant.components.climate import (
 )
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 
+from .compat import TemperatureCompat
 from .const import (
     AVAILABLE_ATTRIBUTES_ZONE,
     MACHINE_HVAC_MODES,
@@ -31,7 +32,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 
-class InnobusZone(ClimateEntity):
+class InnobusZone(TemperatureCompat, ClimateEntity):
     """Representation of a Innobus Zone."""
 
     def __init__(self, airzone_zone):
@@ -60,7 +61,7 @@ class InnobusZone(ClimateEntity):
         return ZONE_SUPPORT_FLAGS
 
     @property
-    def temperature_unit(self):
+    def native_temperature_unit(self):
         """Return the unit of measurement that is used."""
         return UnitOfTemperature.CELSIUS 
 
@@ -128,12 +129,12 @@ class InnobusZone(ClimateEntity):
 
 
     @property
-    def current_temperature(self):
+    def native_current_temperature(self):
         """Return the current temperature."""
         return self._airzone_zone.local_temperature
 
     @property
-    def target_temperature(self):
+    def native_target_temperature(self):
         return self._airzone_zone.signal_temperature_value
 
     def set_temperature(self, **kwargs):
@@ -207,7 +208,7 @@ class InnobusZone(ClimateEntity):
         return value
 
 
-class InnobusMachine(ClimateEntity):
+class InnobusMachine(TemperatureCompat, ClimateEntity):
     """Representation of a Innobus Machine."""
 
     def __init__(self, airzone_machine):
@@ -227,7 +228,7 @@ class InnobusMachine(ClimateEntity):
         return MACHINE_SUPPORT_FLAGS
 
     @property
-    def temperature_unit(self):
+    def native_temperature_unit(self):
         """Return the unit of measurement that is used."""
         return UnitOfTemperature.CELSIUS 
 

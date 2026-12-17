@@ -1,7 +1,9 @@
-DOMAIN = "airzone"
+DOMAIN = "airzone_fork"
 DEFAULT_DEVICE_ID = 1
 DEFAULT_DEVICE_CLASS = 'innobus'
 DEFAULT_SPEED_AS_PER = False
+CONF_USE_RTU_FRAMER = "use_rtu_framer"
+DEFAULT_USE_RTU_FRAMER = False
 SYSTEM_TYPES = ["innobus", "aidoo", "localapi", "easyzone"]
 from airzone.localapi import OperationMode
 from homeassistant.components.climate import (
@@ -130,15 +132,14 @@ AIDO_MODE_TO_HVAC_MAP = {
     'DRY': HVACMode.DRY
 }
 
-SYSTEM_TYPES = ["innobus", "aidoo", "localapi", "easyzone"]   # remplace la ligne existante
 
+# The fan speed is system wide: it is set on the machine, not on the zones.
 EASYZONE_ZONE_SUPPORT_FLAGS = (
     ClimateEntityFeature.TARGET_TEMPERATURE
-    | ClimateEntityFeature.FAN_MODE
     | ClimateEntityFeature.TURN_ON
     | ClimateEntityFeature.TURN_OFF
 )
-EASYZONE_MACHINE_SUPPORT_FLAGS = ClimateEntityFeature(0)
+EASYZONE_MACHINE_SUPPORT_FLAGS = ClimateEntityFeature.FAN_MODE
 EASYZONE_MACHINE_HVAC_MODES = [HVACMode.OFF, HVACMode.HEAT, HVACMode.COOL,
                                HVACMode.FAN_ONLY, HVACMode.DRY]
 EASYZONE_DEFAULT_HEAT_MODE = 'HEATING_ALT'   # 258, valeur lue sur cette installation

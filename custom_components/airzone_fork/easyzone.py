@@ -1,13 +1,16 @@
 """Home Assistant climate entities for Airzone EasyZone (Modbus)."""
 import logging
 
-from airzone.easyzone import COOL_MODES, HEAT_MODES, SystemMode
+from airzone.easyzone import HEAT_MODES, FanSpeed
 from homeassistant.components.climate import (
     ClimateEntity,
     HVACAction,
     HVACMode,
 )
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
+from homeassistant.helpers.device_registry import DeviceInfo
+
+from .compat import TemperatureCompat
 
 from .const import (
     EASYZONE_DEFAULT_HEAT_MODE,
@@ -17,6 +20,7 @@ from .const import (
     EASYZONE_MODE_TO_HVAC,
     EASYZONE_ZONE_MODE_TO_HVAC,
     EASYZONE_ZONE_SUPPORT_FLAGS,
+    DOMAIN,
     ZONE_FAN_MODES,
     ZONE_FAN_MODES_R,
 )
@@ -24,7 +28,30 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 
-class EasyZoneZone(ClimateEntity):
+def _machine_device_info(machine) -> DeviceInfo:
+    return DeviceInfo(
+        identifiers={(DOMAIN, machine.unique_id)},
+        manufacturer="Airzone",
+        model="EasyZone",
+        name=f"Airzone EasyZone {machine._machineId}",
+    )
+
+
+def _refresh(entity, refresh) -> None:
+    """Run a Modbus refresh and track availability (log once per outage)."""
+    try:
+        refresh()
+    except Exception as err:  # noqa: BLE001 - pymodbus/OSError/EasyZoneError
+        if entity._attr_available:
+            _LOGGER.warning("%s unavailable: %s", entity.name, err)
+        entity._attr_available = False
+        return
+    if not entity._attr_available:
+        _LOGGER.info("%s is back online", entity.name)
+    entity._attr_available = True
+
+
+class EasyZoneZone(TemperatureCompat, ClimateEntity):
     """Representation of an EasyZone zone."""
 
     _attr_target_temperature_step = 0.5
@@ -37,6 +64,16 @@ class EasyZoneZone(ClimateEntity):
         self._state_attrs = {}
         self._attr_min_temp = airzone_zone.min_temp
         self._attr_max_temp = airzone_zone.max_temp
+        # One device per zone so each can be put in its own area. No
+        # via_device: entities are added concurrently, the control unit
+        # device may not exist yet, and recent Home Assistant versions
+        # reject a via_device that does not exist.
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, airzone_zone.unique_id)},
+            manufacturer="Airzone",
+            model="EasyZone zone",
+            name=self._name,
+        )
         _LOGGER.info("Airzone EasyZone configure zone %s", self._name)
 
     @property
@@ -52,7 +89,7 @@ class EasyZoneZone(ClimateEntity):
         return EASYZONE_ZONE_SUPPORT_FLAGS
 
     @property
-    def temperature_unit(self):
+    def native_temperature_unit(self):
         return UnitOfTemperature.CELSIUS
 
     @property
@@ -119,11 +156,11 @@ class EasyZoneZone(ClimateEntity):
 
     # -- temperatures and humidity
     @property
-    def current_temperature(self):
+    def native_current_temperature(self):
         return self._airzone_zone.current_temperature
 
     @property
-    def target_temperature(self):
+    def native_target_temperature(self):
         return self._airzone_zone.signal_temperature_value
 
     @property
@@ -136,22 +173,12 @@ class EasyZoneZone(ClimateEntity):
             return
         self._airzone_zone.set_signal_temperature_value(float(temperature))
 
-    # -- fan
-    @property
-    def fan_mode(self):
-        return ZONE_FAN_MODES_R[self._airzone_zone.fan_speed.name]
-
-    @property
-    def fan_modes(self):
-        return list(ZONE_FAN_MODES.keys())
-
-    def set_fan_mode(self, fan_mode: str) -> None:
-        self._airzone_zone.set_speed_selection(ZONE_FAN_MODES[fan_mode])
-
     # -- refresh
     def update(self):
         zone = self._airzone_zone
-        zone.retrieve_zone_state()
+        _refresh(self, zone.retrieve_zone_state)
+        if not self._attr_available:
+            return
         self._attr_min_temp = zone.min_temp
         self._attr_max_temp = zone.max_temp
         self._state_attrs = {
@@ -167,12 +194,13 @@ class EasyZoneZone(ClimateEntity):
         _LOGGER.debug(str(zone))
 
 
-class EasyZoneMachine(ClimateEntity):
+class EasyZoneMachine(TemperatureCompat, ClimateEntity):
     """Representation of the EasyZone control unit (system mode)."""
 
     def __init__(self, airzone_machine):
         self._name = "Airzone Machine " + str(airzone_machine._machineId)
         self._airzone_machine = airzone_machine
+        self._attr_device_info = _machine_device_info(airzone_machine)
         _LOGGER.info("Airzone EasyZone configure machine %s", self._name)
 
     @property
@@ -188,7 +216,7 @@ class EasyZoneMachine(ClimateEntity):
         return EASYZONE_MACHINE_SUPPORT_FLAGS
 
     @property
-    def temperature_unit(self):
+    def native_temperature_unit(self):
         return UnitOfTemperature.CELSIUS
 
     @property
@@ -211,6 +239,26 @@ class EasyZoneMachine(ClimateEntity):
         if name:
             machine.operation_mode = name
 
+    # -- fan (system wide)
+    @property
+    def fan_mode(self):
+        return ZONE_FAN_MODES_R[self._airzone_machine.fan_speed.name]
+
+    @property
+    def fan_modes(self):
+        return list(ZONE_FAN_MODES.keys())
+
+    def set_fan_mode(self, fan_mode: str) -> None:
+        machine = self._airzone_machine
+        speed = FanSpeed[ZONE_FAN_MODES[fan_mode]]
+        if hasattr(machine, "set_fan_speed"):
+            machine.set_fan_speed(speed)
+        else:
+            # python-airzone installed before set_fan_speed existed (Home
+            # Assistant does not reinstall a URL requirement): same write.
+            machine.update_register_bits(0, 9, 10, int(speed))
+            machine.update()
+
     @property
     def extra_state_attributes(self):
         machine = self._airzone_machine
@@ -218,10 +266,9 @@ class EasyZoneMachine(ClimateEntity):
         return {
             'operation_mode': machine.operation_mode.name,
             'raw_register_0': hex(state[0]),
-            'fan_speed': machine.fan_speed.name,
             'clock': machine.clock if machine.machine_state else None,
         }
 
     def update(self):
-        self._airzone_machine.update()
+        _refresh(self, self._airzone_machine.update)
         _LOGGER.debug(str(self._airzone_machine))

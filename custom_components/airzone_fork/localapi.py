@@ -9,6 +9,7 @@ from homeassistant.components.climate import (
 )
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 
+from .compat import TemperatureCompat
 from .const import (
     LOCALAPI_HVAC_MODE_MAP,
     LOCALAPI_MACHINE_HVAC_MODES,
@@ -21,7 +22,7 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 
-class LocalAPIZone(ClimateEntity):
+class LocalAPIZone(TemperatureCompat, ClimateEntity):
     """Representation of a LocalAPI Zone."""
 
     def __init__(self, airzone_zone):        
@@ -54,7 +55,7 @@ class LocalAPIZone(ClimateEntity):
         return LOCALAPI_ZONE_SUPPORT_FLAGS
 
     @property
-    def temperature_unit(self):
+    def native_temperature_unit(self):
         """Return the unit of measurement that is used."""        
         return self._units
 
@@ -108,12 +109,12 @@ class LocalAPIZone(ClimateEntity):
 
 
     @property
-    def current_temperature(self):
+    def native_current_temperature(self):
         """Return the current temperature."""
         return self.airzone_zone.local_temperature
 
     @property
-    def target_temperature(self):
+    def native_target_temperature(self):
         return self.airzone_zone.signal_temperature_value
 
     def set_temperature(self, **kwargs):
@@ -147,7 +148,7 @@ class LocalAPIZone(ClimateEntity):
 
             
 
-class LocalAPIMachine(ClimateEntity):
+class LocalAPIMachine(TemperatureCompat, ClimateEntity):
     """Representation of a LocalAPI Machine."""
 
     def __init__(self, airzone_machine):
@@ -181,7 +182,7 @@ class LocalAPIMachine(ClimateEntity):
         return self._name
 
     @property
-    def temperature_unit(self):
+    def native_temperature_unit(self):
         """Return the unit of measurement that is used."""
         return self._units
 
@@ -243,7 +244,7 @@ class LocalAPIMachine(ClimateEntity):
         self.airzone_machine.retrieve_machine_state(True)
 
 
-class LocalAPIOneZone(ClimateEntity):
+class LocalAPIOneZone(TemperatureCompat, ClimateEntity):
     """Representation of a LocalApi Machine with only one zone."""
 
     def __init__(self, airzone_machine):
@@ -293,7 +294,7 @@ class LocalAPIOneZone(ClimateEntity):
         return LOCALAPI_ZONE_SUPPORT_FLAGS | LOCALAPI_MACHINE_SUPPORT_FLAGS
 
     @property
-    def temperature_unit(self):
+    def native_temperature_unit(self):
         """Return the unit of measurement that is used."""
         return self._units
 
@@ -351,12 +352,12 @@ class LocalAPIOneZone(ClimateEntity):
     
     
     @property
-    def current_temperature(self):
+    def native_current_temperature(self):
         """Return the current temperature."""
         return self.airzone_zone.local_temperature
 
     @property
-    def target_temperature(self):
+    def native_target_temperature(self):
         return self.airzone_zone.signal_temperature_value
 
     def set_temperature(self, **kwargs):
